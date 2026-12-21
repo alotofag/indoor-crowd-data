@@ -43,7 +43,10 @@ DATA = Path("data")
 
 PPLTN_FIELDS = [
     "collected_at", "data_time", "area_nm", "area_cd",
-    "congest_lvl", "ppltn_min", "ppltn_max", "fcst_yn", "fcst_json",
+    "congest_lvl", "ppltn_min", "ppltn_max",
+    "resnt_rate", "non_resnt_rate", "male_rate", "female_rate",
+    "rate_0", "rate_10", "rate_20", "rate_30", "rate_40", "rate_50", "rate_60", "rate_70",
+    "replace_yn", "fcst_yn", "fcst_json",
 ]
 CITY_FIELDS = [
     "collected_at", "area_nm",
@@ -150,6 +153,12 @@ def collect_ppltn(now, place):
         "congest_lvl": p.get("AREA_CONGEST_LVL", ""),
         "ppltn_min": p.get("AREA_PPLTN_MIN", ""),
         "ppltn_max": p.get("AREA_PPLTN_MAX", ""),
+        "resnt_rate": p.get("RESNT_PPLTN_RATE", ""),          # 거주자 비율
+        "non_resnt_rate": p.get("NON_RESNT_PPLTN_RATE", ""),  # 비거주자(방문객) 비율
+        "male_rate": p.get("MALE_PPLTN_RATE", ""),
+        "female_rate": p.get("FEMALE_PPLTN_RATE", ""),
+        **{f"rate_{a}": p.get(f"PPLTN_RATE_{a}", "") for a in (0, 10, 20, 30, 40, 50, 60, 70)},
+        "replace_yn": p.get("REPLACE_YN", ""),                # 대체 데이터 여부
         "fcst_yn": p.get("FCST_YN", ""),
         "fcst_json": json.dumps(p.get("FCST_PPLTN", []), ensure_ascii=False),
     }
