@@ -50,7 +50,7 @@ PPLTN_FIELDS = [
 ]
 CITY_FIELDS = [
     "collected_at", "area_nm",
-    "weather_time", "temp", "sensible_temp", "precipitation", "precpt_type",
+    "weather_time", "temp", "humidity", "wind_spd", "precipitation", "precpt_type",
     "pcp_msg", "pm10", "pm25",
     "road_time", "road_idx", "road_spd",
     "event_count", "event_names",
@@ -182,7 +182,8 @@ def collect_city(now, place, save_raw):
         "area_nm": place,
         "weather_time": weather.get("WEATHER_TIME", ""),
         "temp": weather.get("TEMP", ""),
-        "sensible_temp": weather.get("SENSIBLE_TEMP", ""),
+        "humidity": weather.get("HUMIDITY", ""),
+        "wind_spd": weather.get("WIND_SPD", ""),
         "precipitation": weather.get("PRECIPITATION", ""),
         "precpt_type": weather.get("PRECPT_TYPE", ""),
         "pcp_msg": weather.get("PCP_MSG", ""),
@@ -205,10 +206,32 @@ def collect_city(now, place, save_raw):
             json.dump(js, f, ensure_ascii=False)
 
 
+def minutes_since_last(path):
+    """오늘 파일의 마지막 수집 시각으로부터 몇 분 지났는지. 기록이 없으면 무한대."""
+    if not path.exists():
+        return float("inf")
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        return float("inf")
+    last = dt.datetime.fromisoformat(rows[-1]["collected_at"])
+    return (dt.datetime.now(KST) - last).total_seconds() / 60
+
+
+def last_raw_hour(day_dir):
+    """오늘 원본을 마지막으로 저장한 시각(시 단위). 없으면 None."""
+    if not day_dir.exists():
+        return None
+    hours = [int(p.name[:2]) for p in day_dir.glob("*.json.gz")]
+    return max(hours) if hours else None
+
+
 def main():
     now = dt.datetime.now(KST)
-    do_city = now.minute % CITY_EVERY_MIN < 10          # 실행이 몇 분 밀려도 잡히도록
-    save_raw = do_city and now.hour % RAW_EVERY_HOUR == 0 and now.minute < 30
+    # 실행 시각이 들쭉날쭉해도 되도록 '마지막 수집 후 경과 시간'으로 판단
+    do_city = minutes_since_last(DATA / "city" / f"{now:%Y-%m-%d}.csv") >= CITY_EVERY_MIN - 5
+    last_hour = last_raw_hour(DATA / "raw" / f"{now:%Y-%m-%d}")
+    save_raw = do_city and (last_hour is None or now.hour - last_hour >= RAW_EVERY_HOUR)
     print(f"실행 시각 {now:%Y-%m-%d %H:%M} KST / 날씨·도로 수집: {do_city} / 원본 보관: {save_raw}")
 
     for place in PLACES:
